@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PH23132 — Physics Laboratory Simulation (R-2023)</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fullscreen 3D Physics Classroom & Bench Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Hover Tooltip in Classroom Overview -->
+  <div id="bench-tooltip" class="hidden"></div>
+
+  <!-- Docked Top Academic Menubar -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="course-code">PH23132</span>
+      <span class="divider"></span>
+      <div>
+        <h1>Physics for Information Science — Virtual Laboratory</h1>
+        <p id="header-subtitle">Classroom View — Select a bench to start live 3D recording</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <label class="nav-select-wrap">
+        <span>Workbench:</span>
+        <select id="exp-select">
+          <option value="overview">Classroom Overview (All 10 Benches)</option>
+        </select>
+      </label>
+      <button id="btn-take-readings-top" class="btn btn-accent hidden" title="Focus camera into Travelling Microscope eyepiece">🔬 Take Readings</button>
+      <button id="btn-overview" class="btn btn-secondary hidden">Classroom View</button>
+      <button id="btn-safety" class="btn btn-ghost">Lab DOs &amp; DON'Ts</button>
+      <button id="btn-chatbot-top" class="btn btn-primary">Doubt Assistant</button>
+    </div>
+  </header>
+
+  <!-- Left Procedure Stepper Strip (Resizable, Minimizable, Maximizable) -->
+  <section id="step-strip" class="step-strip floating-panel hidden">
+    <div class="step-strip-head panel-drag-header">
+      <div style="min-width:0;">
+        <span id="exp-unit" class="unit-label">UNIT</span>
+        <h2 id="exp-title">Experiment Title</h2>
+      </div>
+      <div class="win-controls">
+        <button id="btn-min-strip" class="win-btn" title="Minimize">−</button>
+        <button id="btn-max-strip" class="win-btn" title="Maximize / Restore">□</button>
+      </div>
+    </div>
+    <div id="step-strip-body" class="step-strip-body">
+      <div class="step-progress-track"><div id="step-progress-fill" class="step-progress-fill"></div></div>
+      <div class="active-step-card">
+        <div class="active-step-meta">
+          <span id="step-counter">Step 1 / 5</span>
+          <span id="step-part-tag">Setup</span>
+        </div>
+        <p id="active-step-text"></p>
+      </div>
+      <div class="step-actions">
+        <button id="btn-prev-step" class="btn btn-sm btn-secondary">Previous</button>
+        <button id="btn-next-step" class="btn btn-sm btn-secondary">Next Step</button>
+        <button id="btn-guided-demo" class="btn btn-sm btn-accent">Auto-Run Procedure</button>
+      </div>
+    </div>
+    <div class="resize-corner" data-resize="step-strip" title="Drag to resize"></div>
+  </section>
+
+  <!-- Small Left Circuit / Setup Diagram Panel (Resizable, Minimizable, Maximizable) -->
+  <section id="circuit-panel" class="circuit-panel floating-panel hidden">
+    <div class="circuit-head">
+      <span id="circuit-panel-title">Circuit Diagram</span>
+      <div class="win-controls">
+        <button id="btn-min-circuit" class="win-btn" title="Minimize">−</button>
+        <button id="btn-max-circuit" class="win-btn" title="Maximize / Restore">□</button>
+      </div>
+    </div>
+    <div id="circuit-panel-body" class="circuit-body">
+      <div id="circuit-diagram-svg" class="circuit-svg-wrap"></div>
+    </div>
+    <div class="resize-corner" data-resize="circuit-panel" title="Drag to resize"></div>
+  </section>
+
+  <!-- Bottom Bench Index Bar -->
+  <nav id="exp-dock" class="exp-dock"></nav>
+
+  <!-- Restore Pill when Right Workspace Panel is Minimized -->
+  <button id="right-restore-pill" class="restore-pill hidden" title="Restore Lab Console">◧ Open Lab Console</button>
+
+  <!-- Docked Right Lab Record & Instrument Console (Resizable, Minimizable, Maximizable) -->
+  <aside id="right-panel" class="lab-console hidden">
+    <div id="right-resizer" class="right-resizer" title="Drag edge to resize panel"></div>
+    <div class="console-win-bar">
+      <span class="console-win-title">Workspace &amp; Lab Console</span>
+      <div class="win-controls">
+        <button id="btn-min-right" class="win-btn" title="Minimize (Full 3D View)">−</button>
+        <button id="btn-max-right" class="win-btn" title="Maximize / Restore">□</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-rtab="live">Controls &amp; Live</button>
+      <button class="tab-btn" data-rtab="table">Tabular Column</button>
+      <button class="tab-btn" data-rtab="graph">Graph &amp; Result</button>
+      <button class="tab-btn" data-rtab="manual">Manual &amp; Apparatus</button>
+    </div>
+
+    <!-- Tab 1: Controls & Live Readings -->
+    <div id="rtab-live" class="tab-content active">
+      <div id="airwedge-cue-box" class="cue-box hidden">
+        <div>
+          <strong>🔬 Travelling Microscope Eyepiece</strong>
+          <p>Focus directly inside the microscope to align the cross-wire on air-wedge fringes and take live readings.</p>
+        </div>
+        <button id="btn-take-readings-panel" class="btn btn-accent btn-sm">Take Readings</button>
+      </div>
+
+      <div class="section-heading">Apparatus Controls</div>
+      <div id="controls-container" class="controls-grid"></div>
+
+      <div class="section-heading live-head-row">
+        <span>Live Instrument Readings</span>
+        <span class="live-dot-badge"><span class="pulse-dot"></span>LIVE</span>
+      </div>
+      <div id="live-readings" class="readings-grid"></div>
+
+      <div class="record-actions">
+        <button id="btn-record-row" class="btn btn-primary">Record Reading</button>
+        <button id="btn-auto-trial" class="btn btn-accent">Auto-Record Full Trial</button>
+      </div>
+      <div id="result-box-live" class="result-box"></div>
+    </div>
+
+    <!-- Tab 2: Tabular Column -->
+    <div id="rtab-table" class="tab-content">
+      <div class="table-toolbar">
+        <span class="section-heading">Observation Table (Manual Format)</span>
+        <button id="btn-clear-table" class="btn btn-sm btn-danger">Clear Table</button>
+      </div>
+      <div id="tables-container" class="tables-container"></div>
+      <div id="result-box-table" class="result-box"></div>
+    </div>
+
+    <!-- Tab 3: Graph & Result -->
+    <div id="rtab-graph" class="tab-content">
+      <div class="section-heading" id="graph-title">Plot</div>
+      <div class="graph-wrap">
+        <canvas id="exp-graph-canvas"></canvas>
+      </div>
+      <div id="result-box-graph" class="result-box"></div>
+    </div>
+
+    <!-- Tab 4: Manual Reference -->
+    <div id="rtab-manual" class="tab-content">
+      <div class="aim-box">
+        <strong>Aim:</strong> <span id="exp-aim"></span>
+      </div>
+
+      <h3>Apparatus Required</h3>
+      <ul id="apparatus-list" class="clean-list"></ul>
+
+      <h3>Formulas</h3>
+      <div id="formula-list" class="formula-list"></div>
+
+      <h3>Procedure</h3>
+      <ol id="procedure-list" class="procedure-list"></ol>
+
+      <h3>Precautions</h3>
+      <ul id="precautions-list" class="clean-list"></ul>
+
+      <h3>Instrument Least Counts (Manual p.11)</h3>
+      <ul id="lc-list" class="clean-list"></ul>
+    </div>
+  </aside>
+
+  <!-- Air Wedge Microscope Eyepiece Focus Overlay (Expt 10 "Take Readings") -->
+  <div id="microscope-hud" class="microscope-hud hidden">
+    <div class="micro-card">
+      <div class="micro-head">
+        <div>
+          <span class="micro-badge">EXPT 10 • EYEPIECE FOCUS</span>
+          <strong>Travelling Microscope — Air Wedge Interference Fringes</strong>
+        </div>
+        <button id="btn-exit-microscope" class="btn btn-sm btn-danger">✕ Exit Microscope</button>
+      </div>
+
+      <div class="micro-body">
+        <div class="eyepiece-wrap">
+          <canvas id="microscope-eyepiece-canvas" width="320" height="320"></canvas>
+          <div class="eyepiece-caption">Sodium Lamp (5893 Å) • Align vertical cross-wire with dark/bright fringe</div>
+        </div>
+
+        <div class="micro-controls-col">
+          <div class="vernier-loupe-box">
+            <div class="loupe-title">Vernier Scale Loupe (LC = 0.001 cm | 1 MSD = 0.05 cm)</div>
+            <canvas id="vernier-scale-canvas" width="340" height="86"></canvas>
+          </div>
+
+          <div class="micro-readout-row">
+            <div class="m-chip"><span>MSR</span><strong id="micro-msr">8.50</strong></div>
+            <div class="m-chip"><span>VSC</span><strong id="micro-vsc">12</strong></div>
+            <div class="m-chip highlight"><span>TR = MSR+(VSC×LC)</span><strong id="micro-tr">8.512 cm</strong></div>
+          </div>
+
+          <div class="micro-screw-box">
+            <label>Horizontal Micrometer Screw (cm): <strong id="micro-pos-lbl">8.512</strong></label>
+            <input type="range" id="micro-eyepiece-slider" min="3.600" max="9.000" step="0.001" value="8.512" />
+            <div class="fine-btns">
+              <button class="btn btn-sm btn-secondary" data-step="-0.010">◀ −0.010</button>
+              <button class="btn btn-sm btn-secondary" data-step="-0.001">◀ −0.001</button>
+              <button class="btn btn-sm btn-secondary" data-step="0.001">+0.001 ▶</button>
+              <button class="btn btn-sm btn-secondary" data-step="0.010">+0.010 ▶</button>
+            </div>
+            <div class="jump-btns">
+              <button class="btn btn-sm btn-ghost" data-jump="8.662">Jump to Edge R₁ (8.662)</button>
+              <button class="btn btn-sm btn-ghost" data-jump="8.512">Fringe Band (8.512)</button>
+              <button class="btn btn-sm btn-ghost" data-jump="3.972">Jump to Wire R₂ (3.972)</button>
+            </div>
+          </div>
+
+          <div class="micro-action-row">
+            <button id="btn-micro-record" class="btn btn-primary">＋ Record Current Reading</button>
+            <span id="micro-last-msg" class="micro-msg">Align cross-wire &amp; click Record</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inbuilt Doubt-Clarifier Chatbot Drawer (Resizable, Minimizable, Maximizable) -->
+  <section id="chatbot-panel" class="chatbot-panel">
+    <div class="chatbot-header">
+      <div>
+        <strong>Physics Lab Doubt Assistant</strong>
+        <span id="chat-exp-tag" class="chat-tag">Classroom Overview</span>
+      </div>
+      <div class="win-controls">
+        <button id="btn-min-chat" class="win-btn" title="Minimize">−</button>
+        <button id="btn-max-chat" class="win-btn" title="Maximize / Restore">□</button>
+        <button id="btn-close-chat" class="win-btn" title="Close">×</button>
+      </div>
+    </div>
+    <div id="chat-chips" class="chat-chips">
+      <button data-q="Explain the apparatus required">Apparatus</button>
+      <button data-q="Explain the procedure steps">Procedure</button>
+      <button data-q="Show formulas and current result">Formula &amp; Result</button>
+      <button data-q="Give me viva questions and answers">Viva Q&amp;A</button>
+      <button data-q="What are the least counts?">Least Counts</button>
+    </div>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="chat-input-row">
+      <input id="chat-input" type="text" placeholder="Ask a question about this experiment..." />
+      <button id="chat-send" class="btn btn-primary btn-sm">Ask</button>
+    </div>
+    <div class="resize-corner" data-resize="chatbot-panel" title="Drag to resize"></div>
+  </section>
+
+  <!-- Toast Notification -->
+  <div id="toast-msg" class="toast-msg hidden"></div>
+
+  <!-- Safety Modal (Lab DOs & DON'Ts) -->
+  <div id="safety-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Rajalakshmi Engineering College — Physics Laboratory DOs and DON'Ts</h3>
+        <button id="btn-close-safety" class="icon-btn">×</button>
+      </div>
+      <div id="safety-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
